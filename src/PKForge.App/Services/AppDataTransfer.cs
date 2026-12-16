@@ -1,5 +1,7 @@
 using System.Globalization;
+#if ANDROID
 using Android.Content;
+#endif
 using PKForge.Domain;
 using PKForge.Infrastructure;
 
@@ -19,6 +21,7 @@ public static class AppDataTransfer
     /// <summary>Safety archives live beside the data but outside what an archive holds.</summary>
     public static string SafetyFolder => Path.Combine(Root, "data-safety");
 
+#if ANDROID
     // MAUI keeps Preferences.Default in the app's default shared preferences file.
     private static ISharedPreferences Store =>
         Android.App.Application.Context.GetSharedPreferences($"{Android.App.Application.Context.PackageName}_preferences", FileCreationMode.Private)
@@ -61,6 +64,54 @@ public static class AppDataTransfer
         if (!editor.Commit()) throw new IOException("The settings could not be saved.");
     }
 
+#else
+    // iPhone: MAUI keeps Preferences.Default in NSUserDefaults, beside the system's own keys, so
+    // only the keys PKForge itself wrote (those an archive names) are carried, each with its type.
+    private static readonly string[] Types = ["string", "bool", "int", "long", "float"];
+
+    public static IReadOnlyList<PreferenceValue> ReadPreferences()
+    {
+        var values = new List<PreferenceValue>();
+        var defaults = Foundation.NSUserDefaults.StandardUserDefaults;
+        var domain = Foundation.NSBundle.MainBundle.BundleIdentifier is { } bundle ? defaults.PersistentDomainForName(bundle) : null;
+        if (domain is null) return values;
+        foreach (var (rawKey, raw) in domain)
+        {
+            var key = rawKey.ToString();
+            switch (raw)
+            {
+                case Foundation.NSString text: values.Add(new(key, "string", text.ToString())); break;
+                case Foundation.NSNumber number when number.ObjCType == "c" || number.ObjCType == "B":
+                    values.Add(new(key, "bool", number.BoolValue ? "true" : "false")); break;
+                case Foundation.NSNumber number when number.ObjCType is "f" or "d":
+                    values.Add(new(key, "float", number.FloatValue.ToString("R", CultureInfo.InvariantCulture))); break;
+                case Foundation.NSNumber number when number.ObjCType is "q" or "l":
+                    values.Add(new(key, "long", number.Int64Value.ToString(CultureInfo.InvariantCulture))); break;
+                case Foundation.NSNumber number:
+                    values.Add(new(key, "int", number.Int32Value.ToString(CultureInfo.InvariantCulture))); break;
+                default: AppLog.Warn("transfer", $"Preference {key} has a type an archive does not carry; left out"); break;
+            }
+        }
+        return [.. values.Where(v => Types.Contains(v.Type)).OrderBy(v => v.Key, StringComparer.Ordinal)];
+    }
+
+    /// <summary>Writes the preferences an import applies, each with its own type.</summary>
+    public static void ApplyPreferences(IReadOnlyList<PreferenceValue> values)
+    {
+        foreach (var value in DataTransfer.ToApply(values))
+        {
+            switch (value.Type)
+            {
+                case "bool": Preferences.Default.Set(value.Key, value.Value == "true"); break;
+                case "int": Preferences.Default.Set(value.Key, int.Parse(value.Value, CultureInfo.InvariantCulture)); break;
+                case "long": Preferences.Default.Set(value.Key, long.Parse(value.Value, CultureInfo.InvariantCulture)); break;
+                case "float": Preferences.Default.Set(value.Key, float.Parse(value.Value, CultureInfo.InvariantCulture)); break;
+                default: Preferences.Default.Set(value.Key, value.Value); break;
+            }
+        }
+    }
+
+#endif
     /// <summary>Writes an archive of everything here to <paramref name="path"/>.</summary>
     public static DataArchiveManifest ExportTo(string path)
     {

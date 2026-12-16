@@ -172,11 +172,13 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     {
         view.HandlerChanged += (_, _) =>
         {
+#if ANDROID
             if (view.Handler?.PlatformView is Android.Views.View platform)
             {
                 platform.Focusable = false;
                 platform.FocusableInTouchMode = false;
             }
+#endif
         };
     }
 
@@ -191,6 +193,21 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     {
         view.HandlerChanged += (_, _) =>
         {
+#if IOS
+            // iPhone: UIKit's own tap and long-press recognizers, the long press winning over the tap.
+            if (view.Handler?.PlatformView is not UIKit.UIView native) return;
+            native.UserInteractionEnabled = true;
+            var hold = new UIKit.UILongPressGestureRecognizer(recognizer =>
+            {
+                if (recognizer.State != UIKit.UIGestureRecognizerState.Began) return;
+                new UIKit.UIImpactFeedbackGenerator(UIKit.UIImpactFeedbackStyle.Medium).ImpactOccurred();
+                onLongPress();
+            });
+            var tap = new UIKit.UITapGestureRecognizer(() => onTap());
+            tap.RequireGestureRecognizerToFail(hold);
+            native.AddGestureRecognizer(hold);
+            native.AddGestureRecognizer(tap);
+#else
             if (view.Handler?.PlatformView is not Android.Views.View platform) return;
             var slop = Android.Views.ViewConfiguration.Get(platform.Context!)!.ScaledTouchSlop;
             var timeout = Android.Views.ViewConfiguration.LongPressTimeout;
@@ -231,6 +248,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
                 }
                 e.Handled = true;
             };
+#endif
         };
     }
 
@@ -1154,6 +1172,13 @@ public sealed partial class HomePage : ContentPage, IPadHandler
     /// <summary>Release checks: automatic failures stay quiet, manual failures explain themselves.</summary>
     private async Task CheckForUpdateAsync(bool automatic)
     {
+        // The releases are Android APKs: the iPhone build is updated by installing a new .ipa.
+        if (OperatingSystem.IsIOS())
+        {
+            if (!automatic)
+                await DialogueBox.ShowSequenceAsync(_hostGrid, "On iPhone, PKForge is updated by installing a new .ipa from your fork's build.");
+            return;
+        }
         var service = IPlatformApplication.Current?.Services.GetService<AppUpdateService>();
         if (service is null) return;
 
@@ -1164,7 +1189,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         }
         catch (Exception error)
         {
-            Android.Util.Log.Warn("PKForgeUpdate", $"Automatic update check failed: {error}");
+            AppLog.Warn("update", $"Automatic update check failed: {error}");
             if (!automatic)
                 _viewModel.Status = $"Update check failed. {Domain.ErrorText.Plain(error)}";
             return;
@@ -1220,7 +1245,7 @@ public sealed partial class HomePage : ContentPage, IPadHandler
         }
         catch (Exception error)
         {
-            Android.Util.Log.Error("PKForgeUpdate", $"Download/install failed: {error}");
+            AppLog.Error("update", "Download/install failed", error);
             _viewModel.Status = $"Update failed. {Domain.ErrorText.Plain(error)}";
             var openRelease = await PadMenu.ConfirmAsync(_hostGrid, "Open the release page?",
                 "The update could not be installed. You can get it from the GitHub release page.", "Open");

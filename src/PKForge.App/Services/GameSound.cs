@@ -69,6 +69,7 @@ public sealed class GameSound
     /// <summary>The app is back; a sound it cut is not played again.</summary>
     public static void ResumeFromBackground() => _away = false;
 
+#if ANDROID
     private sealed record Playing(GameSound Sound, global::Android.Media.MediaPlayer Player, TaskCompletionSource Ended);
 
     private static Platforms.Android.MusicPlayer? Music =>
@@ -117,6 +118,15 @@ public sealed class GameSound
         }
     }
 
+#else
+    // iPhone: the sounds are not played yet; every scene runs silent, as when a sound is off.
+    private sealed record Playing(GameSound Sound, TaskCompletionSource Ended);
+
+    private static SilentMusic? Music => null;
+
+    private Task<Task?> OpenAsync() => Task.FromResult<Task?>(null);
+
+#endif
     /// <summary>MediaPlayer cannot read the APK's compressed assets: the sound plays from a copy in the cache.</summary>
     private async Task<string> CopyAsync()
     {
@@ -143,8 +153,10 @@ public sealed class GameSound
             if (_playing != playing) return;
             _playing = null;
         }
+#if ANDROID
         // Releasing a player stops it.
         playing.Player.Release();
+#endif
         BalanceMusic();
         playing.Ended.TrySetResult();
     }

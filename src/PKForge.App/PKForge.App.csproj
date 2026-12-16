@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <TargetFramework>net10.0-android</TargetFramework>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <!-- The iPhone build needs Xcode, so it is only added on a Mac (and in the macOS CI job). -->
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+    <!-- The iPhone CI job builds only the iPhone app, without the Android workload. -->
+    <TargetFrameworks Condition="'$(PKForgeIosOnly)' == 'true'">net10.0-ios</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>PKForge.App</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -12,7 +16,21 @@
     <ApplicationTitle>PKForge</ApplicationTitle>
     <ApplicationVersion>324</ApplicationVersion>
     <ApplicationDisplayVersion>3.2.4</ApplicationDisplayVersion>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+    <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
+    <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
+    <!-- PKHeX.Core and the Auto Legality Mod lean on reflection: keep every assembly whole. -->
+    <MtouchLink>None</MtouchLink>
+    <!-- iOS forbids JIT: code PKHeX builds at run time falls back to the interpreter instead of failing. -->
+    <UseInterpreter>true</UseInterpreter>
+    <!-- Unsigned: the .ipa is signed on the user's PC by a sideloading tool (Sideloadly, AltStore). -->
+    <EnableCodeSigning>false</EnableCodeSigning>
+    <CodesignKey></CodesignKey>
+    <ArchiveOnBuild>false</ArchiveOnBuild>
   </PropertyGroup>
   <PropertyGroup Condition="'$(DiagnosticBuild)' == 'true'">
     <!-- Diagnostic builds install beside production and cannot overwrite its app-private data. -->
@@ -34,7 +52,7 @@
     <PackageReference Include="ZXing.Net" Version="0.16.10" />
   </ItemGroup>
   <ItemGroup>
-    <AndroidLinkDescription Include="Platforms/Android/linker.xml" />
+    <AndroidLinkDescription Include="Platforms/Android/linker.xml" Condition="'$(TargetFramework)' == 'net10.0-android'" />
     <MauiIcon Include="Resources/AppIcon/pkforge.png" Color="#14121D" />
     <MauiSplashScreen Include="Resources/Splash/splash.png" Color="#14121D" BaseSize="180,180" />
     <MauiFont Include="Resources/Fonts/*.ttf" />
@@ -99,6 +117,10 @@
     <!-- The Poképark: the artist's map at native size, its ground, objects and their depth. -->
     <MauiAsset Include="Resources/Pokepark/park/*.png" LogicalName="pokepark/park/%(Filename)%(Extension)" />
     <MauiAsset Include="Resources/Pokepark/widget/*.png" LogicalName="pokepark/widget/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+    <!-- Home-screen widgets are Android only: the iPhone build gets a stand-in (Platforms/iOS/WidgetShims.cs). -->
+    <Compile Remove="Views/WidgetMenu.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../PKForge.Domain/PKForge.Domain.csproj" />

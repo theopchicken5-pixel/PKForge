@@ -1,4 +1,6 @@
+#if ANDROID
 using MediaPlayer = Android.Media.MediaPlayer;
+#endif
 using PKForge.App.Services;
 using PKForge.Chrome;
 using PKForge.Domain;
@@ -24,9 +26,15 @@ public sealed class BadAppleEgg : IPadHandler
     private readonly BadAppleFrames _frames;
     private readonly BadApplePainter _painter;
     private readonly SKFont _font = new(BoxBrowserPage.PixelTypeface(), 20);
+#if ANDROID
     private readonly Platforms.Android.MusicPlayer? _music;
+#else
+    private readonly SilentMusic? _music = null;
+#endif
     private readonly System.Diagnostics.Stopwatch _clock = new();
+#if ANDROID
     private MediaPlayer? _song;
+#endif
     private bool _closed;
 
     public static async Task PlayAsync(Grid host)
@@ -53,7 +61,9 @@ public sealed class BadAppleEgg : IPadHandler
         _painter = new BadApplePainter(_font, "PKFORGE·" + string.Concat(names.Select(name => name.ToUpperInvariant() + "·")));
 
         // The player's music steps aside the way it does when the app leaves the screen.
+#if ANDROID
         _music = services?.GetService<IMusicPlayer>() as Platforms.Android.MusicPlayer;
+#endif
         _music?.PauseForBackground();
         App.Suspended += Close;
 
@@ -77,6 +87,7 @@ public sealed class BadAppleEgg : IPadHandler
     /// <summary>The song plays from a copy in the cache: MediaPlayer cannot read the APK's compressed assets.</summary>
     private async Task StartSongAsync()
     {
+#if ANDROID
         try
         {
             var path = Path.Combine(FileSystem.CacheDirectory, "badapple.m4a");
@@ -101,6 +112,10 @@ public sealed class BadAppleEgg : IPadHandler
             // No song: the picture still plays, on its own clock.
             AppLog.Warn("about", $"The easter egg plays without its song: {error.Message}");
         }
+#else
+        // iPhone: the picture plays on its own clock, without the song for now.
+        await Task.CompletedTask;
+#endif
         _clock.Start();
         _frame.Request();
     }
@@ -118,9 +133,11 @@ public sealed class BadAppleEgg : IPadHandler
         App.Suspended -= Close;
         _router?.Remove(this);
         _host.Remove(_overlay);
+#if ANDROID
         _song?.Stop();
         _song?.Release();
         _song = null;
+#endif
         _frames.Dispose();
         _font.Dispose();
         _music?.ResumeFromBackground();
@@ -133,10 +150,16 @@ public sealed class BadAppleEgg : IPadHandler
         var theme = ColorTheme.Current;
         canvas.Clear(theme.Light ? theme.Deck : theme.Void); // the glyphs are the theme's Bright: dark on a light theme
         if (_closed || !_clock.IsRunning) return;
+#if ANDROID
         var ms = _song is { } song ? song.CurrentPosition : _clock.ElapsedMilliseconds;
+        var silent = _song is null;
+#else
+        var ms = _clock.ElapsedMilliseconds;
+        const bool silent = true;
+#endif
         if (!_frames.SeekForward((int)(ms * _frames.Fps / 1000)))
         {
-            if (_song is null) MainThread.BeginInvokeOnMainThread(Close);
+            if (silent) MainThread.BeginInvokeOnMainThread(Close);
             return;
         }
         _painter.Paint(canvas, new SKRect(0, 0, args.Info.Width, args.Info.Height), _frames, _font, theme);

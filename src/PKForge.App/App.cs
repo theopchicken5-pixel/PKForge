@@ -13,8 +13,12 @@ public sealed class App : Application
         base.OnSleep();
     }
 
+#if ANDROID
     private static Platforms.Android.MusicPlayer? Music =>
         IPlatformApplication.Current?.Services.GetService<Domain.IMusicPlayer>() as Platforms.Android.MusicPlayer;
+#else
+    private static Services.SilentMusic? Music => null;
+#endif
 
     /// <summary>The user's optional default background music starts with the app, once.</summary>
     protected override void OnStart()

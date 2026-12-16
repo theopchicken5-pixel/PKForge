@@ -132,6 +132,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<IFolderPicker, AndroidFolderPicker>();
         builder.Services.AddSingleton<IFolderFileAccess, AndroidFolderFileAccess>();
         builder.Services.AddSingleton<IEmulatorDetectionService, AndroidEmulatorScanner>();
+#elif IOS
+        // iPhone: saves and folders come from the Files app. No music player, second screen or widgets yet.
+        builder.Services.AddSingleton<ISaveFileAccess, IosSaveFileAccess>();
+        builder.Services.AddSingleton<IDocumentPicker, IosDocumentPicker>();
+        builder.Services.AddSingleton<IFolderPicker, IosFolderPicker>();
+        builder.Services.AddSingleton<IFolderFileAccess, IosFolderFileAccess>();
+        builder.Services.AddSingleton<IEmulatorDetectionService, IosEmulatorScanner>();
 #endif
         builder.Services.AddSingleton<IWatchedRootStore, PreferencesWatchedRootStore>();
         builder.Services.AddSingleton<BoxBrowserViewModel>();

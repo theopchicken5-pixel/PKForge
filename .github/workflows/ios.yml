@@ -25,7 +25,7 @@ jobs:
       - name: Build iOS app
         run: |
           dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true \
-            -f net10.0-ios -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false \
+            -f net10.0-ios -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false \
             -clp:ErrorsOnly
       - name: Package unsigned .ipa
         run: |

@@ -200,7 +200,6 @@ public sealed partial class HomePage : ContentPage, IPadHandler
             var hold = new UIKit.UILongPressGestureRecognizer(recognizer =>
             {
                 if (recognizer.State != UIKit.UIGestureRecognizerState.Began) return;
-                new UIKit.UIImpactFeedbackGenerator(UIKit.UIImpactFeedbackStyle.Medium).ImpactOccurred();
                 onLongPress();
             });
             var tap = new UIKit.UITapGestureRecognizer(() => onTap());

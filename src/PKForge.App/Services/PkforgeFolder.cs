@@ -92,6 +92,8 @@ public sealed class PkforgeFolder
         {
             _started = true;
             App.Resumed += () => RequestSync(TimeSpan.Zero);
+            // iOS has no file watcher: there the folder syncs on launch, resume and Sync now.
+            if (!OperatingSystem.IsIOS() && !OperatingSystem.IsMacCatalyst())
             try
             {
                 _watcher = new FileSystemWatcher(Root) { IncludeSubdirectories = true, EnableRaisingEvents = true };
@@ -108,6 +110,8 @@ public sealed class PkforgeFolder
         if (syncNow) RequestSync(TimeSpan.Zero);
     }
 
+    [System.Runtime.Versioning.UnsupportedOSPlatform("ios")]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("maccatalyst")]
     private void OnWrite(object sender, FileSystemEventArgs change)
     {
         if (_syncing || Folder is null) return;

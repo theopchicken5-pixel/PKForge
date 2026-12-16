@@ -44,8 +44,14 @@ public sealed class CryService
     private CancellationTokenSource? _settle;
     private int _sequence;
     private int _evictPending;
+#if ANDROID
     private string? _lastCry;
     private DateTime _lastCryAt;
+#else
+    // iPhone plays no cries yet: no cry was ever the last one.
+    private readonly string? _lastCry = null;
+    private readonly DateTime _lastCryAt = default;
+#endif
 #if ANDROID
     private global::Android.Media.MediaPlayer? _player;
 #endif

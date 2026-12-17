@@ -72,7 +72,8 @@ jobs:
       - name: Publish results
         if: always()
         run: |
-          cd results
+          mkdir -p results && cd results
+          [ -n "$(ls -A)" ] || echo "The run stopped before the simulator started; see the job log." > info.txt
           git init -q -b ios-sim-results
           git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
           git add -A && git commit -qm "Simulator run ${GITHUB_RUN_ID}"

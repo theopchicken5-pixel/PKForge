@@ -77,7 +77,7 @@ public static class AppDataTransfer
         if (domain is null) return values;
         foreach (var (rawKey, raw) in domain)
         {
-            var key = rawKey.ToString();
+            var key = rawKey.ToString() ?? "";
             switch (raw)
             {
                 case Foundation.NSString text: values.Add(new(key, "string", text.ToString())); break;

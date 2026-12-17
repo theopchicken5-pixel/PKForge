@@ -555,6 +555,26 @@ public partial class SavePickerViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// A save another app handed to PKForge (Delta's "Export Save File", the share sheet, Files'
+    /// "Open in"): it goes on the shelf as a linked file, like one picked with "Open a save file".
+    /// </summary>
+    public async Task AcceptIncomingAsync(PickedDocument document)
+    {
+        try
+        {
+            _roots.AddRoot(new WatchedRoot(EmulatorKind.LinkedFile, document.DocumentId, document.DisplayName));
+            CompleteSetup();
+            NoticeRaised?.Invoke($"{document.DisplayName} was added to your saves.");
+            await RescanAsync();
+        }
+        catch (Exception error)
+        {
+            AppLog.Error("open", "An incoming save could not be added", error);
+            Status = $"Could not add {document.DisplayName}. {Domain.ErrorText.Plain(error)}";
+        }
+    }
+
     private string? _scanningRoot;
     private readonly Dictionary<string, int> _savesPerRoot = new(StringComparer.Ordinal);
 

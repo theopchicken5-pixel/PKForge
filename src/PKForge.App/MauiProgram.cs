@@ -1,3 +1,4 @@
+using Microsoft.Maui.LifecycleEvents;
 using PKForge.App.Services;
 using PKForge.App.Theme;
 using PKForge.App.ViewModels;
@@ -33,6 +34,15 @@ public static class MauiProgram
             }
             catch (Exception) { return null; } // a missing frame draws nothing, as before
         };
+#if IOS
+        // Saves sent from Delta's "Export Save File" or the Files app's "Open in".
+        builder.ConfigureLifecycleEvents(events => events.AddiOS(ios => ios
+            .OpenUrl((_, url, _) => IncomingSaves.Open(url))
+            .SceneOpenUrl((_, contexts) =>
+            {
+                foreach (var context in contexts) IncomingSaves.Open(context.Url);
+            })));
+#endif
         builder.UseMauiApp<App>().UseSkiaSharp()
             .ConfigureFonts(fonts =>
             {

@@ -89,14 +89,17 @@ else
                     }
                 </select>
             </label>
-            <label>Ability
-                <select @bind="_edit.Ability">
-                    @foreach (var a in _abilities)
-                    {
-                        <option value="@a">@Name(Data.AbilityNames, a)</option>
-                    }
-                </select>
-            </label>
+            @if (d.Ability > 0)
+            {
+                <label>Ability
+                    <select @bind="_edit.Ability">
+                        @foreach (var a in _abilities)
+                        {
+                            <option value="@a">@Name(Data.AbilityNames, a)</option>
+                        }
+                    </select>
+                </label>
+            }
             <label>Held item
                 <select @bind="_edit.HeldItem">
                     @for (var i = 0; i < _items.Count; i++)
@@ -132,6 +135,8 @@ else
                 }
             </div>
             <label class="check"><input type="checkbox" @bind="_edit.Shiny" /> Shiny</label>
+            @if (d.Ball > 0)
+            {
             <label>Ball
                 <select @bind="_edit.Ball">
                     @for (var i = 1; i < Data.BallNames.Count; i++)
@@ -143,6 +148,7 @@ else
                     }
                 </select>
             </label>
+            }
             <label>Original trainer <input @bind="_edit.Trainer" maxlength="12" /></label>
             <label>Friendship <input type="number" min="0" max="255" @bind="_edit.Friendship" /></label>
 
@@ -273,7 +279,7 @@ else
                 Ball = d.Ball, Friendship = d.Friendship, Nickname = d.Nickname, Trainer = d.OriginalTrainer, Shiny = d.IsShiny,
                 Moves = [d.Move1, d.Move2, d.Move3, d.Move4], IVs = [.. d.IVs], EVs = [.. d.EVs],
             };
-            _abilities = [.. _session.GetAbilityChoices(d.Species, d.Form).Append(d.Ability).Distinct()];
+            _abilities = d.Ability > 0 ? [.. _session.GetAbilityChoices(d.Species, d.Form).Append(d.Ability).Distinct()] : [];
             _items = _session.GetHeldItemNames();
             if (_moveList.Count == 0)
                 _moveList = [.. Data.MoveNames.Select((name, id) => (id, name)).Where(m => m.id > 0 && m.name.Length > 0).OrderBy(m => m.name)];
@@ -285,9 +291,9 @@ else
     {
         if (_session is null || _detail is null) return;
         _session.ApplyEdit(_detail.Box, _detail.Slot, new EntityEdit(
-            _edit.Species, _edit.Nickname, _edit.Level, _edit.Nature, _edit.Ability, _edit.HeldItem,
+            _edit.Species, _edit.Nickname, _edit.Level, _edit.Nature, _detail.Ability > 0 ? _edit.Ability : null, _edit.HeldItem,
             _edit.Moves[0], _edit.Moves[1], _edit.Moves[2], _edit.Moves[3], _edit.IVs, _edit.EVs,
-            _edit.Shiny, _edit.Ball, _edit.Trainer, null, _edit.Friendship));
+            _edit.Shiny, _detail.Ball > 0 ? _edit.Ball : null, _edit.Trainer, null, _edit.Friendship));
         Reload("Changes applied.");
     });
 

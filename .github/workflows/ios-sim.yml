@@ -34,13 +34,13 @@ jobs:
       - name: Build for the simulator
         run: |
           rid=iossimulator-arm64; [ "$(uname -m)" = "x86_64" ] && rid=iossimulator-x64
-          dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true -f net10.0-ios -c Debug \
+          dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true -f net10.0-ios -c Release \
             -p:RuntimeIdentifier=$rid -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
       - name: Run on a simulated iPhone
         run: |
           set -x
           mkdir -p results
-          app=$(find src/PKForge.App/bin/Debug/net10.0-ios -type d -name '*.app' | head -1)
+          app=$(find src/PKForge.App/bin/Release/net10.0-ios -type d -name '*.app' | head -1)
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
           device=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]( Pro)? \(' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           echo "device=$device bundle=$bundle" | tee results/info.txt

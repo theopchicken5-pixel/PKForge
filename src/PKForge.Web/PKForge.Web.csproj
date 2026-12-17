@@ -20,11 +20,4 @@
     <ProjectReference Include="../PKForge.Domain/PKForge.Domain.csproj" />
     <ProjectReference Include="../PKForge.Engine/PKForge.Engine.csproj" />
   </ItemGroup>
-  <ItemGroup>
-    <!-- PKHeX's box sprites (GPL-3), served as static files. -->
-    <Content Include="../../external/PKHeX/PKHeX.Drawing.PokeSprite/Resources/img/Big Pokemon Sprites/*.png"
-             Link="wwwroot/sprites/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
-    <Content Include="../../external/PKHeX/PKHeX.Drawing.PokeSprite/Resources/img/Big Shiny Sprites/*.png"
-             Link="wwwroot/shiny/%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" />
-  </ItemGroup>
 </Project>

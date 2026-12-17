@@ -31,6 +31,11 @@ jobs:
           sed -i "s#<base href=\"/\" />#<base href=\"/${repo}/\" />#" out/wwwroot/index.html
           cp out/wwwroot/index.html out/wwwroot/404.html
           touch out/wwwroot/.nojekyll
+          # PKHeX's box sprites (GPL-3), served as plain files.
+          img="external/PKHeX/PKHeX.Drawing.PokeSprite/Resources/img"
+          mkdir -p out/wwwroot/sprites out/wwwroot/shiny
+          cp "$img/Big Pokemon Sprites/"*.png out/wwwroot/sprites/
+          cp "$img/Big Shiny Sprites/"*.png out/wwwroot/shiny/
           du -sh out/wwwroot
       - uses: peaceiris/actions-gh-pages@v4
         with:

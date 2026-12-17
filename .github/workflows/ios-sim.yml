@@ -5,6 +5,10 @@ name: ios-sim
 # ios-sim-results branch.
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: macOS runner label
+        default: macos-15
   push:
     branches: [ios-port]
     paths: ['.github/workflows/ios-sim.yml', 'tools/ios-sim/**']
@@ -14,7 +18,7 @@ permissions:
 
 jobs:
   simulate:
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -29,8 +33,9 @@ jobs:
       - run: dotnet workload install maui-ios
       - name: Build for the simulator
         run: |
+          rid=iossimulator-arm64; [ "$(uname -m)" = "x86_64" ] && rid=iossimulator-x64
           dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true -f net10.0-ios -c Debug \
-            -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
+            -p:RuntimeIdentifier=$rid -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
       - name: Run on a simulated iPhone
         run: |
           set -x
@@ -43,6 +48,10 @@ jobs:
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" "$app"
           xcrun simctl spawn "$device" log stream --level debug --predicate "process == \"PKForge.App\"" > results/app-log.txt 2>&1 &
+          # The whole run is filmed.
+          xcrun simctl io "$device" recordVideo --codec=h264 --force results/run.mp4 &
+          video=$!
+          sleep 3
           xcrun simctl launch "$device" "$bundle" | tee -a results/info.txt
           sleep 60
           xcrun simctl io "$device" screenshot results/1-after-launch.png
@@ -56,6 +65,8 @@ jobs:
           xcrun simctl io "$device" screenshot results/2-after-delta-save.png
           ls -la "$data/Documents" "$data/Documents/Delta Saves" 2>&1 | tee -a results/info.txt
           xcrun simctl spawn "$device" launchctl list | grep -i pkforge | tee -a results/info.txt || echo "APP NOT RUNNING" | tee -a results/info.txt
+          sleep 5
+          kill -INT $video; wait $video || true
           find ~/Library/Logs/DiagnosticReports -name '*PKForge*' -exec cp {} results/ \; 2>/dev/null || true
           tail -c 200000 results/app-log.txt > results/app-log-tail.txt; rm results/app-log.txt
       - name: Publish results

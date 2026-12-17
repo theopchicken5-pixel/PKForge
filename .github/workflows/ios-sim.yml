@@ -14,7 +14,7 @@ permissions:
 
 jobs:
   simulate:
-    runs-on: macos-15-intel
+    runs-on: macos-15
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
@@ -30,7 +30,7 @@ jobs:
       - name: Build for the simulator
         run: |
           dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true -f net10.0-ios -c Debug \
-            -p:RuntimeIdentifier=iossimulator-x64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
+            -p:RuntimeIdentifier=iossimulator-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
       - name: Run on a simulated iPhone
         run: |
           set -x

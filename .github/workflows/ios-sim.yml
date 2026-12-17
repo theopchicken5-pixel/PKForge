@@ -42,6 +42,8 @@ jobs:
           mkdir -p results
           app=$(find src/PKForge.App/bin/Release/net10.0-ios26.0 -type d -name '*.app' | head -1)
           bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          # The simulator only starts signed apps: sign it ad hoc (Sideloadly signs the real .ipa).
+          codesign --force --deep --sign - "$app"
           device=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]( Pro)? \(' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
           echo "device=$device bundle=$bundle" | tee results/info.txt
           xcrun simctl boot "$device"

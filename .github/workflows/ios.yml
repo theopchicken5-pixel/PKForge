@@ -25,11 +25,11 @@ jobs:
       - name: Build iOS app
         run: |
           dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true \
-            -f net10.0-ios -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false \
+            -f net10.0-ios26.0 -c Release -p:RuntimeIdentifier=ios-arm64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false \
             -clp:ErrorsOnly
       - name: Package unsigned .ipa
         run: |
-          app=$(find src/PKForge.App/bin/Release/net10.0-ios -type d -name '*.app' | head -1)
+          app=$(find src/PKForge.App/bin/Release/net10.0-ios26.0 -type d -name '*.app' | head -1)
           echo "App bundle: $app"
           mkdir -p ipa/Payload
           cp -R "$app" ipa/Payload/

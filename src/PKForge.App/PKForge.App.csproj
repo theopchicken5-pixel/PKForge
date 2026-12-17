@@ -2,9 +2,9 @@
   <PropertyGroup>
     <TargetFrameworks>net10.0-android</TargetFrameworks>
     <!-- The iPhone build needs Xcode, so it is only added on a Mac (and in the macOS CI job). -->
-    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-ios</TargetFrameworks>
+    <TargetFrameworks Condition="$([MSBuild]::IsOSPlatform('osx'))">$(TargetFrameworks);net10.0-ios26.0</TargetFrameworks>
     <!-- The iPhone CI job builds only the iPhone app, without the Android workload. -->
-    <TargetFrameworks Condition="'$(PKForgeIosOnly)' == 'true'">net10.0-ios</TargetFrameworks>
+    <TargetFrameworks Condition="'$(PKForgeIosOnly)' == 'true'">net10.0-ios26.0</TargetFrameworks>
     <OutputType>Exe</OutputType>
     <RootNamespace>PKForge.App</RootNamespace>
     <UseMaui>true</UseMaui>
@@ -20,7 +20,7 @@
   <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-android'">
     <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
   </PropertyGroup>
-  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+  <PropertyGroup Condition="'$(TargetFramework)' == 'net10.0-ios26.0'">
     <SupportedOSPlatformVersion>15.0</SupportedOSPlatformVersion>
     <RuntimeIdentifier>ios-arm64</RuntimeIdentifier>
     <!-- PKHeX.Core and the Auto Legality Mod lean on reflection: keep every assembly whole. -->
@@ -118,7 +118,7 @@
     <MauiAsset Include="Resources/Pokepark/park/*.png" LogicalName="pokepark/park/%(Filename)%(Extension)" />
     <MauiAsset Include="Resources/Pokepark/widget/*.png" LogicalName="pokepark/widget/%(Filename)%(Extension)" />
   </ItemGroup>
-  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios'">
+  <ItemGroup Condition="'$(TargetFramework)' == 'net10.0-ios26.0'">
     <!-- Home-screen widgets are Android only: the iPhone build gets a stand-in (Platforms/iOS/WidgetShims.cs). -->
     <Compile Remove="Views/WidgetMenu.cs" />
   </ItemGroup>

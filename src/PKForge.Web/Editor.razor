@@ -1,0 +1,326 @@
+@inject ISaveEngine Engine
+@inject IGameDataService Data
+@inject ILegalityService Legality
+@inject ILegalizerService Legalizer
+@inject IJSRuntime JS
+@implements IDisposable
+
+<header>
+    <img src="icon.png" alt="" />
+    <h1>PKForge Web</h1>
+    @if (_session is not null)
+    {
+        <button class="primary" @onclick="DownloadAsync">Download save</button>
+    }
+</header>
+
+@if (_busy is not null)
+{
+    <div class="busy">@_busy</div>
+}
+@if (_message is not null)
+{
+    <div class="message" @onclick="() => _message = null">@_message</div>
+}
+
+@if (_session is null)
+{
+    <section class="start">
+        <p>Open a Pokémon save from the Files app. Edit it here, then press <b>Download save</b> and put the edited file back where your emulator keeps it.</p>
+        <label class="primary big">
+            Open a save file
+            <InputFile OnChange="OpenAsync" />
+        </label>
+        <p class="small">Everything runs on your phone: the save is never uploaded anywhere. Keep a copy of the original until you've checked the edited one in game.</p>
+    </section>
+}
+else
+{
+    <section class="info">
+        <b>@_fileName</b> · @_description
+    </section>
+
+    <nav class="boxes">
+        <button @onclick="() => Step(-1)">‹</button>
+        <select @bind="_box">
+            @foreach (var box in _boxes)
+            {
+                <option value="@box">@(box < 0 ? "Party" : $"Box {box + 1}")</option>
+            }
+        </select>
+        <button @onclick="() => Step(1)">›</button>
+    </nav>
+
+    <section class="grid">
+        @foreach (var slot in _session.Snapshot.Slots.Where(s => s.Box == _box).OrderBy(s => s.Slot))
+        {
+            var empty = slot.Species is null or 0;
+            <button class="slot @(empty ? "empty" : slot.IsLegal ? "" : "illegal") @(slot.Slot == _detail?.Slot && slot.Box == _detail?.Box ? "picked" : "")"
+                    @onclick="() => Pick(slot.Box, slot.Slot)">
+                @if (!empty)
+                {
+                    <img src="@SpriteOf(slot)" alt="" loading="lazy" onerror="this.onerror=null;this.src='sprites/b_@(slot.Species).png'" />
+                    <span>@(slot.IsShiny ? "★ " : "")@Name(Data.SpeciesNames, slot.Species ?? 0)</span>
+                }
+            </button>
+        }
+    </section>
+
+    @if (_detail is { IsEmpty: false } d)
+    {
+        <section class="edit">
+            <h2>@(d.Box < 0 ? "Party" : $"Box {d.Box + 1}"), slot @(d.Slot + 1): @d.SpeciesName</h2>
+
+            <label>Species
+                <select @bind="_edit.Species">
+                    @for (var i = 1; i < Data.SpeciesNames.Count; i++)
+                    {
+                        <option value="@i">@Data.SpeciesNames[i]</option>
+                    }
+                </select>
+            </label>
+            <label>Nickname <input @bind="_edit.Nickname" maxlength="12" /></label>
+            <label>Level <input type="number" min="1" max="100" @bind="_edit.Level" /></label>
+            <label>Nature
+                <select @bind="_edit.Nature">
+                    @for (var i = 0; i < Data.NatureNames.Count; i++)
+                    {
+                        <option value="@i">@Data.NatureNames[i]</option>
+                    }
+                </select>
+            </label>
+            <label>Ability
+                <select @bind="_edit.Ability">
+                    @foreach (var a in _abilities)
+                    {
+                        <option value="@a">@Name(Data.AbilityNames, a)</option>
+                    }
+                </select>
+            </label>
+            <label>Held item
+                <select @bind="_edit.HeldItem">
+                    @for (var i = 0; i < _items.Count; i++)
+                    {
+                        if (i == 0 || _items[i].Length > 0)
+                        {
+                            <option value="@i">@(i == 0 ? "(none)" : _items[i])</option>
+                        }
+                    }
+                </select>
+            </label>
+            @for (var m = 0; m < 4; m++)
+            {
+                var index = m;
+                <label>Move @(m + 1)
+                    <select value="@_edit.Moves[index]" @onchange="e => _edit.Moves[index] = int.Parse((string)e.Value!)">
+                        <option value="0">(none)</option>
+                        @foreach (var (id, name) in _moveList)
+                        {
+                            <option value="@id">@name</option>
+                        }
+                    </select>
+                </label>
+            }
+            <div class="stats">
+                <span></span><b>IV</b><b>EV</b>
+                @for (var s = 0; s < 6; s++)
+                {
+                    var stat = s;
+                    <span>@StatNames[s]</span>
+                    <input type="number" min="0" max="31" value="@_edit.IVs[stat]" @onchange="e => _edit.IVs[stat] = ToInt(e.Value)" />
+                    <input type="number" min="0" max="255" value="@_edit.EVs[stat]" @onchange="e => _edit.EVs[stat] = ToInt(e.Value)" />
+                }
+            </div>
+            <label class="check"><input type="checkbox" @bind="_edit.Shiny" /> Shiny</label>
+            <label>Ball
+                <select @bind="_edit.Ball">
+                    @for (var i = 1; i < Data.BallNames.Count; i++)
+                    {
+                        if (Data.BallNames[i].Length > 0)
+                        {
+                            <option value="@i">@Data.BallNames[i]</option>
+                        }
+                    }
+                </select>
+            </label>
+            <label>Original trainer <input @bind="_edit.Trainer" maxlength="12" /></label>
+            <label>Friendship <input type="number" min="0" max="255" @bind="_edit.Friendship" /></label>
+
+            <div class="actions">
+                <button class="primary" @onclick="ApplyAsync">Apply changes</button>
+                <button @onclick="LegalizeAsync">Legalize</button>
+                <button @onclick="CheckAsync">Check legality</button>
+            </div>
+
+            @if (_report is not null)
+            {
+                <div class="report @(_report.Valid ? "ok" : "bad")">
+                    <b>@(_report.Valid ? "Legal" : "Not legal")</b>
+                    <ul>
+                        @foreach (var line in _report.Lines.Take(20))
+                        {
+                            <li>@line</li>
+                        }
+                    </ul>
+                </div>
+            }
+        </section>
+    }
+}
+
+@code {
+    private static readonly string[] StatNames = ["HP", "Atk", "Def", "SpA", "SpD", "Spe"];
+
+    private sealed class Draft
+    {
+        public int Species, Level, Nature, Ability, HeldItem, Ball, Friendship;
+        public string Nickname = "", Trainer = "";
+        public bool Shiny;
+        public int[] Moves = new int[4], IVs = new int[6], EVs = new int[6];
+    }
+
+    private ISaveEngineSession? _session;
+    private string _fileName = "", _description = "";
+    private List<int> _boxes = [];
+    private int _box;
+    private EntityDetail? _detail;
+    private Draft _edit = new();
+    private IReadOnlyList<int> _abilities = [];
+    private IReadOnlyList<string> _items = [];
+    private List<(int Id, string Name)> _moveList = [];
+    private LegalityReport? _report;
+    private string? _busy, _message;
+
+    private static string Name(IReadOnlyList<string> names, int id) =>
+        id >= 0 && id < names.Count && names[id].Length > 0 ? names[id] : $"#{id}";
+
+    private static int ToInt(object? value) => int.TryParse(value as string, out var n) ? n : 0;
+
+    private static string SpriteOf(SlotSummary slot)
+    {
+        var stem = slot.Form > 0 ? $"b_{slot.Species}-{slot.Form}" : $"b_{slot.Species}";
+        return slot.IsShiny ? $"shiny/{stem}s.png" : $"sprites/{stem}.png";
+    }
+
+    private async Task Busy(string what, Action work)
+    {
+        _busy = what;
+        _message = null;
+        StateHasChanged();
+        await Task.Delay(30); // let the page show the message before the engine works
+        try { work(); }
+        catch (Exception error) { _message = $"{what.TrimEnd('.', '…')} failed: {error.Message}"; }
+        finally { _busy = null; }
+    }
+
+    private async Task OpenAsync(InputFileChangeEventArgs e)
+    {
+        var file = e.File;
+        using var buffer = new MemoryStream();
+        _busy = "Reading the file…";
+        StateHasChanged();
+        try
+        {
+            await using var stream = file.OpenReadStream(64 * 1024 * 1024);
+            await stream.CopyToAsync(buffer);
+        }
+        catch (Exception error)
+        {
+            _busy = null;
+            _message = $"The file could not be read: {error.Message}";
+            return;
+        }
+        var bytes = buffer.ToArray();
+        await Busy("Opening the save…", () =>
+        {
+            var description = Engine.TryDescribe(bytes, file.Name);
+            if (description is null)
+            {
+                _message = $"That doesn't look like a Pokémon save. {Engine.DescribeRejection(bytes)}";
+                return;
+            }
+            _session?.Dispose();
+            _session = Engine.OpenSession(bytes, file.Name);
+            _fileName = file.Name;
+            _description = $"{description.GameName} · {description.TrainerName} · {description.PlayTime}";
+            _boxes = [.. _session.Snapshot.Slots.Select(s => s.Box).Distinct().Order()];
+            _box = _boxes.FirstOrDefault();
+            _detail = null;
+            _report = null;
+            if (Engine.AssessLayoutRisk(bytes) is { } risk)
+                _message = $"Careful: {risk.Reason}";
+        });
+    }
+
+    private void Step(int by)
+    {
+        var at = _boxes.IndexOf(_box) + by;
+        if (at >= 0 && at < _boxes.Count) _box = _boxes[at];
+    }
+
+    private void Pick(int box, int slot)
+    {
+        if (_session is null) return;
+        try
+        {
+            var d = _session.ReadEntity(box, slot);
+            _detail = d;
+            _report = null;
+            if (d.IsEmpty) return;
+            _edit = new Draft
+            {
+                Species = d.Species, Level = d.Level, Nature = d.Nature, Ability = d.Ability, HeldItem = d.HeldItem,
+                Ball = d.Ball, Friendship = d.Friendship, Nickname = d.Nickname, Trainer = d.OriginalTrainer, Shiny = d.IsShiny,
+                Moves = [d.Move1, d.Move2, d.Move3, d.Move4], IVs = [.. d.IVs], EVs = [.. d.EVs],
+            };
+            _abilities = [.. _session.GetAbilityChoices(d.Species, d.Form).Append(d.Ability).Distinct()];
+            _items = _session.GetHeldItemNames();
+            if (_moveList.Count == 0)
+                _moveList = [.. Data.MoveNames.Select((name, id) => (id, name)).Where(m => m.id > 0 && m.name.Length > 0).OrderBy(m => m.name)];
+        }
+        catch (Exception error) { _message = $"That slot could not be read: {error.Message}"; }
+    }
+
+    private Task ApplyAsync() => Busy("Applying the changes…", () =>
+    {
+        if (_session is null || _detail is null) return;
+        _session.ApplyEdit(_detail.Box, _detail.Slot, new EntityEdit(
+            _edit.Species, _edit.Nickname, _edit.Level, _edit.Nature, _edit.Ability, _edit.HeldItem,
+            _edit.Moves[0], _edit.Moves[1], _edit.Moves[2], _edit.Moves[3], _edit.IVs, _edit.EVs,
+            _edit.Shiny, _edit.Ball, _edit.Trainer, null, _edit.Friendship));
+        Reload("Changes applied.");
+    });
+
+    private Task LegalizeAsync() => Busy("Legalizing…", () =>
+    {
+        if (_session is null || _detail is null) return;
+        var outcome = Legalizer.LegalizeSlot(_session, _detail.Box, _detail.Slot);
+        Reload(outcome.Message);
+    });
+
+    private Task CheckAsync() => Busy("Checking legality…", () =>
+    {
+        if (_session is null || _detail is null) return;
+        _report = Legality.Analyze(_session, _detail.Box, _detail.Slot);
+    });
+
+    private void Reload(string message)
+    {
+        if (_detail is null) return;
+        var (box, slot) = (_detail.Box, _detail.Slot);
+        Pick(box, slot);
+        _report = _session is null ? null : Legality.Analyze(_session, box, slot);
+        _message = message;
+    }
+
+    private async Task DownloadAsync()
+    {
+        if (_session is null) return;
+        byte[]? bytes = null;
+        await Busy("Preparing the save…", () => bytes = _session.Serialize().ToArray());
+        if (bytes is null) return;
+        await JS.InvokeVoidAsync("pkforge.save", _fileName, bytes);
+    }
+
+    public void Dispose() => _session?.Dispose();
+}

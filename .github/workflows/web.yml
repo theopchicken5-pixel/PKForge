@@ -1,0 +1,40 @@
+name: web
+
+# Builds PKForge Web (the browser version) and publishes it on GitHub Pages (gh-pages branch).
+on:
+  push:
+    branches: [web-app]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: web-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Publish
+        run: dotnet publish src/PKForge.Web/PKForge.Web.csproj -c Release -o out -clp:ErrorsOnly
+      - name: Prepare for GitHub Pages
+        run: |
+          repo="${GITHUB_REPOSITORY#*/}"
+          sed -i "s#<base href=\"/\" />#<base href=\"/${repo}/\" />#" out/wwwroot/index.html
+          cp out/wwwroot/index.html out/wwwroot/404.html
+          touch out/wwwroot/.nojekyll
+          du -sh out/wwwroot
+      - uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: out/wwwroot
+          publish_branch: gh-pages
+          force_orphan: true

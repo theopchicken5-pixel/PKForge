@@ -1,0 +1,9 @@
+{
+  "name": "PKForge Web",
+  "short_name": "PKForge",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#14121D",
+  "theme_color": "#14121D",
+  "icons": [{ "src": "icon.png", "sizes": "180x180", "type": "image/png" }]
+}

@@ -40,7 +40,9 @@ public static class MauiProgram
             .OpenUrl((_, url, _) => IncomingSaves.Open(url))
             .SceneOpenUrl((_, contexts) =>
             {
-                foreach (var context in contexts) IncomingSaves.Open(context.Url);
+                var handled = false;
+                foreach (var context in contexts) handled |= IncomingSaves.Open(context.Url);
+                return handled;
             })));
 #endif
         builder.UseMauiApp<App>().UseSkiaSharp()

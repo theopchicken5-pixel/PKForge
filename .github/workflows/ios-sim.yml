@@ -1,0 +1,68 @@
+name: ios-sim
+
+# Runs the iPhone app on a simulated iPhone: launch, a screenshot after start-up, a test save
+# sent to it the way Delta's share sheet would, and the app's log. Results are pushed to the
+# ios-sim-results branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ios-port]
+    paths: ['.github/workflows/ios-sim.yml', 'tools/ios-sim/**']
+
+permissions:
+  contents: write
+
+jobs:
+  simulate:
+    runs-on: macos-15-intel
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet workload install maui-ios
+      - name: Build for the simulator
+        run: |
+          dotnet build src/PKForge.App/PKForge.App.csproj -p:PKForgeIosOnly=true -f net10.0-ios -c Debug \
+            -p:RuntimeIdentifier=iossimulator-x64 -p:EnableCodeSigning=false -p:ValidateXcodeVersion=false -clp:ErrorsOnly
+      - name: Run on a simulated iPhone
+        run: |
+          set -x
+          mkdir -p results
+          app=$(find src/PKForge.App/bin/Debug/net10.0-ios -type d -name '*.app' | head -1)
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")
+          device=$(xcrun simctl list devices available | grep -m1 -E 'iPhone 1[5-7]( Pro)? \(' | sed -E 's/.*\(([0-9A-F-]{36})\).*/\1/')
+          echo "device=$device bundle=$bundle" | tee results/info.txt
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          xcrun simctl spawn "$device" log stream --level debug --predicate "process == \"PKForge.App\"" > results/app-log.txt 2>&1 &
+          xcrun simctl launch "$device" "$bundle" | tee -a results/info.txt
+          sleep 60
+          xcrun simctl io "$device" screenshot results/1-after-launch.png
+          xcrun simctl spawn "$device" launchctl list | grep -i pkforge | tee -a results/info.txt || echo "APP NOT RUNNING" | tee -a results/info.txt
+          # Send a test save the way another app's share sheet would.
+          data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+          mkdir -p "$data/Documents/Inbox"
+          cp tools/ios-sim/test-red.sav "$data/Documents/Inbox/test-red.sav"
+          xcrun simctl openurl "$device" "file://$data/Documents/Inbox/test-red.sav" || echo "openurl failed" | tee -a results/info.txt
+          sleep 30
+          xcrun simctl io "$device" screenshot results/2-after-delta-save.png
+          ls -la "$data/Documents" "$data/Documents/Delta Saves" 2>&1 | tee -a results/info.txt
+          xcrun simctl spawn "$device" launchctl list | grep -i pkforge | tee -a results/info.txt || echo "APP NOT RUNNING" | tee -a results/info.txt
+          find ~/Library/Logs/DiagnosticReports -name '*PKForge*' -exec cp {} results/ \; 2>/dev/null || true
+          tail -c 200000 results/app-log.txt > results/app-log-tail.txt; rm results/app-log.txt
+      - name: Publish results
+        if: always()
+        run: |
+          cd results
+          git init -q -b ios-sim-results
+          git config user.name "github-actions"; git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -qm "Simulator run ${GITHUB_RUN_ID}"
+          git push -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}.git" ios-sim-results
